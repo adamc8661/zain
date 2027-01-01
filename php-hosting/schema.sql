@@ -1,0 +1,223 @@
+-- zain.cz | Kompletní databázové schéma pro MySQL 8.0 / MariaDB 10.6+
+-- Kódování: utf8mb4_unicode_ci
+
+SET NAMES utf8mb4;
+SET time_zone = '+01:00';
+
+CREATE TABLE IF NOT EXISTS `offers` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `slug` VARCHAR(160) NOT NULL,
+  `public_title` VARCHAR(220) NOT NULL,
+  `private_name` VARCHAR(220) NOT NULL,
+  `private_address` VARCHAR(255) NOT NULL,
+  `property_type` VARCHAR(80) NOT NULL,
+  `region` VARCHAR(100) NOT NULL,
+  `city` VARCHAR(120) NOT NULL,
+  `mood_tags` JSON NOT NULL,
+  `amenities` JSON NOT NULL,
+  `date_from` DATE NOT NULL,
+  `date_to` DATE NOT NULL,
+  `nights` TINYINT UNSIGNED NOT NULL,
+  `capacity` TINYINT UNSIGNED NOT NULL,
+  `original_price` INT UNSIGNED NOT NULL,
+  `discount_price` INT UNSIGNED NOT NULL,
+  `description` TEXT NOT NULL,
+  `owner_name` VARCHAR(160) NOT NULL,
+  `owner_email` VARCHAR(180) NOT NULL,
+  `owner_phone` VARCHAR(40) NOT NULL,
+  `owner_url` VARCHAR(255) NOT NULL DEFAULT '',
+  `manage_token` CHAR(48) NOT NULL,
+  `images_json` JSON NOT NULL,
+  `is_featured` TINYINT(1) NOT NULL DEFAULT 0,
+  `status` ENUM('pending','active','checking','sold','expired','rejected','withdrawn') NOT NULL DEFAULT 'pending',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_offers_slug` (`slug`),
+  UNIQUE KEY `uniq_offers_manage_token` (`manage_token`),
+  KEY `idx_offers_public` (`status`, `date_from`, `is_featured`),
+  KEY `idx_offers_region` (`region`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `reservations` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `offer_id` INT UNSIGNED NOT NULL,
+  `guest_name` VARCHAR(160) NOT NULL,
+  `guest_email` VARCHAR(180) NOT NULL,
+  `guest_phone` VARCHAR(40) NOT NULL,
+  `note` TEXT NULL,
+  `total_price` INT UNSIGNED NOT NULL,
+  `deposit_amount` INT UNSIGNED NOT NULL,
+  `remaining_amount` INT UNSIGNED NOT NULL,
+  `variable_symbol` VARCHAR(16) NULL,
+  `owner_token` CHAR(48) NOT NULL,
+  `guest_token` CHAR(48) NOT NULL,
+  `status` ENUM('waiting_owner','waiting_payment','paid','rejected_owner','expired_owner','expired_payment','cancelled') NOT NULL DEFAULT 'waiting_owner',
+  `reminder_sent` TINYINT(1) NOT NULL DEFAULT 0,
+  `owner_expires_at` DATETIME NULL,
+  `payment_expires_at` DATETIME NULL,
+  `paid_at` DATETIME NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_res_vs` (`variable_symbol`),
+  UNIQUE KEY `uniq_res_owner_token` (`owner_token`),
+  UNIQUE KEY `uniq_res_guest_token` (`guest_token`),
+  KEY `idx_res_offer_status` (`offer_id`, `status`),
+  KEY `idx_res_status_exp` (`status`, `owner_expires_at`, `payment_expires_at`),
+  CONSTRAINT `fk_reservations_offer` FOREIGN KEY (`offer_id`) REFERENCES `offers` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `waitlist` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `offer_id` INT UNSIGNED NOT NULL,
+  `guest_name` VARCHAR(160) NOT NULL,
+  `guest_email` VARCHAR(180) NOT NULL,
+  `guest_phone` VARCHAR(40) NOT NULL,
+  `notified` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_waitlist_offer` (`offer_id`, `notified`),
+  CONSTRAINT `fk_waitlist_offer` FOREIGN KEY (`offer_id`) REFERENCES `offers` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `alerts` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `email` VARCHAR(180) NOT NULL,
+  `phone` VARCHAR(40) NOT NULL DEFAULT '',
+  `region` VARCHAR(100) NOT NULL DEFAULT '',
+  `mood_tag` VARCHAR(100) NOT NULL DEFAULT '',
+  `max_price` INT UNSIGNED NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_alerts_region` (`region`, `mood_tag`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `admins` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(80) NOT NULL,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_admin_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6 realistických ukázkových nabídek s dynamickým datem nástupu od dnešního dne
+INSERT INTO `offers` (
+  `slug`, `public_title`, `private_name`, `private_address`, `property_type`,
+  `region`, `city`, `mood_tags`, `amenities`, `date_from`, `date_to`, `nights`, `capacity`,
+  `original_price`, `discount_price`, `description`, `owner_name`, `owner_email`,
+  `owner_phone`, `owner_url`, `manage_token`, `images_json`, `is_featured`, `status`
+) VALUES
+(
+  'roubenka-beskydy-koupaci-sud-les',
+  'Dřevěná roubenka na kraji lesa s vyhřívaným koupacím sudem',
+  'Roubenka Pod Smrkem',
+  'Čeladná 482, 739 12 Čeladná',
+  'Roubenka',
+  'Beskydy',
+  'Čeladná',
+  JSON_ARRAY('Wellness a relax', 'Samota v přírodě', 'Pro partu', 'Hory a příroda'),
+  JSON_ARRAY('Celý objekt', 'Vířivka', 'Bazén nebo koupací sud', 'Krb', 'Wi-Fi zdarma', 'Parkování u objektu'),
+  DATE_ADD(CURDATE(), INTERVAL 2 DAY),
+  DATE_ADD(CURDATE(), INTERVAL 4 DAY),
+  2, 8, 16800, 11900,
+  'Celodřevěná roubenka na kraji smrkového lesa v Beskydech. Na terase je vyhřívaný cedrový sud s bublinkami, v přízemí kachlová kamna a velký jídelní stůl pro osm lidí.',
+  'Ing. Marek Dvořák', 'marek.dvorak@example.cz', '+420 603 412 889', 'https://roubenka-beskydy-ukazka.cz',
+  'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f1',
+  JSON_ARRAY('uploads/beskydy.jpg'),
+  1, 'active'
+),
+(
+  'proskleny-glamping-samota-sumava',
+  'Prosklený lesní glamping na samotě u šumavské louky',
+  'Posazení na Mýtině',
+  'Kvilda 119, 384 93 Kvilda',
+  'Glamping',
+  'Šumava',
+  'Kvilda',
+  JSON_ARRAY('Samota v přírodě', 'Romantika pro dva', 'Krb a atmosféra', 'Hory a příroda'),
+  JSON_ARRAY('Celý objekt', 'Krb', 'Jen pro dospělé', 'Parkování u objektu'),
+  DATE_ADD(CURDATE(), INTERVAL 1 DAY),
+  DATE_ADD(CURDATE(), INTERVAL 3 DAY),
+  2, 2, 10900, 7600,
+  'Tmavá dřevostavba s čelní prosklenou stěnou přímo k louce a okraji šumavského lesa. Uvnitř najdete litinová kamna a manželskou postel otočenou k oknu, nejbližší sousedé jsou přes půl kilometru daleko.',
+  'Tereza Novotná', 'tereza.novotna@example.cz', '+420 774 521 304', 'https://sumava-glamping-ukazka.cz',
+  'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f2',
+  JSON_ARRAY('uploads/sumava.jpg'),
+  1, 'active'
+),
+(
+  'designova-horska-chalupa-krkonose-krb',
+  'Zrekonstruovaná horská chalupa s krbem a výhledem na hřebeny',
+  'Chalupa Nad Údolím',
+  'Velká Úpa 214, 542 21 Pec pod Sněžkou',
+  'Chalupa',
+  'Krkonoše',
+  'Pec pod Sněžkou',
+  JSON_ARRAY('Krb a atmosféra', 'Pro rodiny', 'Hory a příroda'),
+  JSON_ARRAY('Celý objekt', 'Krb', 'Mazlíčci povoleni', 'Wi-Fi zdarma', 'Parkování u objektu'),
+  DATE_ADD(CURDATE(), INTERVAL 3 DAY),
+  DATE_ADD(CURDATE(), INTERVAL 6 DAY),
+  3, 6, 19500, 13800,
+  'Citlivě opravená krkonošská chalupa s přiznanými dubovými trámy, kamenným krbem a panoramatickým oknem do údolí. Oplocený pozemek vhodný pro rodiny i psy.',
+  'Petr Jelínek', 'petr.jelinek@example.cz', '+420 602 918 441', 'https://chalupa-krkonose-ukazka.cz',
+  'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f3',
+  JSON_ARRAY('uploads/krkonose.jpg'),
+  0, 'active'
+),
+(
+  'wellness-apartman-sauna-vysoke-tatry',
+  'Soukromý wellness apartmán s panoramatickou saunou pod štíty',
+  'Panorama Tatry Retreat',
+  'Tatranská Lomnica 154, 059 60 Vysoké Tatry',
+  'Wellness apartmán',
+  'Vysoké Tatry (SK)',
+  'Tatranská Lomnica',
+  JSON_ARRAY('Wellness a relax', 'Romantika pro dva', 'Hory a příroda'),
+  JSON_ARRAY('Sauna', 'Vířivka', 'Jen pro dospělé', 'Wi-Fi zdarma', 'Parkování u objektu'),
+  DATE_ADD(CURDATE(), INTERVAL 2 DAY),
+  DATE_ADD(CURDATE(), INTERVAL 4 DAY),
+  2, 2, 14400, 9900,
+  'Horský apartmán s vlastní cedrovou saunou a kamennou ochlazovací kádí na terase s výhledem na tatranské štíty. Dřevo do sauny a soukromý vstup do wellness jsou v ceně.',
+  'Mgr. Lukáš Kováč', 'lukas.kovac@example.sk', '+421 905 634 112', 'https://tatry-wellness-ukazka.sk',
+  'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f4',
+  JSON_ARRAY('uploads/tatry.jpg'),
+  1, 'active'
+),
+(
+  'vinny-domek-terasa-jizni-morava',
+  'Vinný domek uprostřed vinic s jižní terasou pod Pálavou',
+  'Sklep a Domek Pálava',
+  'Česká 88, 692 01 Pavlov',
+  'Chata',
+  'Jižní Morava',
+  'Pavlov',
+  JSON_ARRAY('Romantika pro dva', 'Wellness a relax', 'Samota v přírodě'),
+  JSON_ARRAY('Celý objekt', 'Jen pro dospělé', 'Wi-Fi zdarma', 'Parkování u objektu'),
+  DATE_ADD(CURDATE(), INTERVAL 4 DAY),
+  DATE_ADD(CURDATE(), INTERVAL 6 DAY),
+  2, 4, 11200, 8200,
+  'Domek v hliněné omítce a dubovém dřevě stojící přímo nad řádky révy pod Pálavou. K dispozici máte zásobenou vinotéku od místních vinařů a krytou pergolu.',
+  'Jana Horáková', 'jana.horakova@example.cz', '+420 731 209 544', 'https://palava-domek-ukazka.cz',
+  'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f5',
+  JSON_ARRAY('uploads/morava.jpg'),
+  0, 'active'
+),
+(
+  'drevena-chata-u-vody-vlastni-molo-lipno',
+  'Dřevěná chata přímo u jezera s vlastním molem a kanoemi',
+  'Chata U Břízy Lipno',
+  'Frymburk 312, 382 79 Frymburk',
+  'Chata',
+  'Jižní Čechy',
+  'Frymburk',
+  JSON_ARRAY('U vody', 'Pro rodiny', 'Samota v přírodě', 'Krb a atmosféra'),
+  JSON_ARRAY('Celý objekt', 'Soukromé molo', 'Mazlíčci povoleni', 'Krb', 'Parkování u objektu'),
+  DATE_ADD(CURDATE(), INTERVAL 5 DAY),
+  DATE_ADD(CURDATE(), INTERVAL 8 DAY),
+  3, 5, 17400, 12400,
+  'Stylová severská dřevostavba přímo na břehu klidné zátoky. Součástí pobytu je soukromé dřevěné molo a dvě kanoe k ranním vyjížďkám po hladině.',
+  'Ondřej Beneš', 'ondrej.benes@example.cz', '+420 608 774 219', 'https://lipno-chata-ukazka.cz',
+  'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6',
+  JSON_ARRAY('uploads/lipno.jpg'),
+  0, 'active'
+);

@@ -1,0 +1,6 @@
+{
+  "name": "zain.cz — Last minute úniky z města",
+  "description": "Český a slovenský portál zaměřený na last minute ubytování na výjimečných místech s bezpečnou rezervací a QR platbou po potvrzení majitele.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

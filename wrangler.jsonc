@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zain-cz",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/uploads/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "zain-db",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "cloudflare/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "UPLOADS",
+      "bucket_name": "zain-uploads"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "vars": {
+    "APP_URL": "https://zain-cz.workers.dev",
+    "ZAIN_BANK_IBAN": "CZ6520100000002401234567",
+    "ZAIN_BANK_ACCOUNT_CZ": "2401234567/2010",
+    "ZAIN_COMPANY_NAME": "zain.cz s.r.o.",
+    "ZAIN_COMPANY_ICO": "12345678",
+    "NIGHT_PAUSE_START": "21",
+    "NIGHT_PAUSE_END": "8",
+    "EMAIL_FROM": "zain.cz <noreply@zain.cz>"
+  }
+}
